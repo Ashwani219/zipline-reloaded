@@ -158,6 +158,27 @@ class TestRecord(zf.WithMakeAlgo, zf.ZiplineTestCase):
         np.testing.assert_array_equal(output["name3"].values, range(1, len(output) + 1))
 
 
+class TestDailySchedule(zf.WithMakeAlgo, zf.ZiplineTestCase):
+    START_DATE = pd.Timestamp("2019-07-02")
+    END_DATE = pd.Timestamp("2019-07-05")
+    SIM_PARAMS_DATA_FREQUENCY = "daily"
+    DATA_PORTAL_USE_MINUTE_DATA = False
+
+    @parameterized.expand([(True, [2, 3, 5]), (False, [2, 5])])
+    def test_schedule_function_early_close(self, half_days, expected_days):
+        calls = []
+
+        def callback(context, data):
+            calls.append(zipline.api.get_datetime().day)
+
+        def initialize(context):
+            zipline.api.schedule_function(callback, half_days=half_days)
+
+        self.run_algorithm(initialize=initialize, handle_data=handle_data_noop)
+
+        assert calls == expected_days
+
+
 class TestMiscellaneousAPI(zf.WithMakeAlgo, zf.ZiplineTestCase):
     START_DATE = pd.Timestamp("2006-01-03")
     END_DATE = pd.Timestamp("2006-01-04")
@@ -634,10 +655,13 @@ class TestMiscellaneousAPI(zf.WithMakeAlgo, zf.ZiplineTestCase):
         algo.schedule_function(nop, time_rule=Never() & Always())
 
         event_rule = algo.event_manager._events[1].rule
-        assert isinstance(event_rule, OncePerDay)
         assert event_rule.cal == algo.trading_calendar
 
-        inner_rule = event_rule.rule
+        if mode == "minute":
+            assert isinstance(event_rule, OncePerDay)
+            inner_rule = event_rule.rule
+        else:
+            inner_rule = event_rule
         assert isinstance(inner_rule, ComposedRule)
         assert inner_rule.cal == algo.trading_calendar
 
