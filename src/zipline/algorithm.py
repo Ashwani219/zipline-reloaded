@@ -949,7 +949,13 @@ class TradingAlgorithm:
             )
 
         self.add_event(
-            make_eventrule(date_rule, time_rule, cal, half_days),
+            make_eventrule(
+                date_rule,
+                time_rule,
+                cal,
+                half_days,
+                once_per_day=self.sim_params.data_frequency == "minute",
+            ),
             func,
         )
 
